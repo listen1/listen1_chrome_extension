@@ -101,13 +101,13 @@
                   >
                     <div class="dialog-header">
                       <span>{{ dialog_title }}</span
-                      ><span class="dialog-close" ng-click="closeDialog()">×</span>
+                      ><span class="dialog-close" ng-click="closeDialog()" role="button" tabindex="0" aria-label="Close dialog">×</span>
                     </div>
                     <div class="dialog-body">
                       <!-- choose playlist dialog-->
                       <ul class="dialog-playlist" ng-show="dialog_type==0">
                         <li class="detail-add" ng-click="newDialogOption(1)">
-                          <img src="images/mycover.jpg" />
+                          <img src="images/mycover.jpg" alt="Create new playlist"/>
                           <h2>{{_CREATE_PLAYLIST}}</h2>
                         </li>
                         <li
@@ -116,7 +116,7 @@
                           ng-class-even="'even'"
                           ng-click="chooseDialogOption(playlist.info.id)"
                         >
-                          <img ng-src="{{ playlist.info.cover_img_url }}" />
+                          <img ng-src="{{ playlist.info.cover_img_url }}" alt="{{ playlist.info.title }}"/>
                           <h2>{{ playlist.info.title }}</h2>
                         </li>
                       </ul>
@@ -231,7 +231,7 @@
                           ng-class-even="'even'"
                           ng-click="mergePlaylist(playlist.info.id)"
                         >
-                          <img ng-src="{{ playlist.info.cover_img_url }}" />
+                          <img ng-src="{{ playlist.info.cover_img_url }}" alt="{{ playlist.info.title }}"/>
                           <h2>{{ playlist.info.title }}</h2>
                         </li>
                       </ul>
@@ -255,7 +255,7 @@
                       </div>
                       <ul class="dialog-backuplist" ng-show="dialog_type==8">
                         <li class="detail-add" ng-click="newDialogOption(9)">
-                          <img src="images/mycover.jpg" />
+                          <img src="images/mycover.jpg" alt="Create new backup"/>
                           <h2>{{_CREATE_PLAYLIST_BACKUP}}</h2>
                         </li>
                         <li
@@ -478,10 +478,10 @@
                     <div class="content" ng-controller="InstantSearchController">
                       <div class="navigation">
                         <div class="backfront">
-                          <span class="icon li-back" ng-click="popWindow()"></span>
+                          <span class="icon li-back" ng-click="popWindow()" role="button" tabindex="0" aria-label="Go back"></span>
                           <span
                             class="icon li-advance"
-                            ng-click="forwardWindow()"
+                            ng-click="forwardWindow()" role="button" tabindex="0" aria-label="Go forward"
                           ></span>
                         </div>
                         <div class="search">
@@ -511,7 +511,7 @@
                           ng-click="showTag(4)"
                           class="settings"
                         >
-                          <span class="icon li-setting"></span>
+                          <span class="icon li-setting" role="button" tabindex="0" aria-label="Settings"></span>
                         </div>
                         <div ng-if="!isChrome && !isMac" class="window-control">
                           <svg class="icon" window-control="window_min">
