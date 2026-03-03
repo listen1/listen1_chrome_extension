@@ -107,7 +107,7 @@
                       <!-- choose playlist dialog-->
                       <ul class="dialog-playlist" ng-show="dialog_type==0">
                         <li class="detail-add" ng-click="newDialogOption(1)">
-                          <img src="images/mycover.jpg" />
+                          <img src="images/mycover.jpg" alt="Create new playlist" />
                           <h2>{{_CREATE_PLAYLIST}}</h2>
                         </li>
                         <li
@@ -116,7 +116,7 @@
                           ng-class-even="'even'"
                           ng-click="chooseDialogOption(playlist.info.id)"
                         >
-                          <img ng-src="{{ playlist.info.cover_img_url }}" />
+                          <img ng-src="{{ playlist.info.cover_img_url }}" alt="{{ playlist.info.title }}" />
                           <h2>{{ playlist.info.title }}</h2>
                         </li>
                       </ul>
@@ -255,7 +255,7 @@
                       </div>
                       <ul class="dialog-backuplist" ng-show="dialog_type==8">
                         <li class="detail-add" ng-click="newDialogOption(9)">
-                          <img src="images/mycover.jpg" />
+                          <img src="images/mycover.jpg" alt="Create new backup" />
                           <h2>{{_CREATE_PLAYLIST_BACKUP}}</h2>
                         </li>
                         <li
@@ -616,7 +616,7 @@
                                   </div>
                                 </li>
                                 <!-- <div class="loading_bottom">
-                                  <img src="images/loading-1.gif" height="40px" />
+                                  <img src="images/loading-1.gif" height="40px" alt="Loading" />
                                 </div> -->
                               </ul>
                             </div>
@@ -1503,7 +1503,7 @@
                               </div>
                               <div ng-show="!is_login(source)">
                                 <div class="usercard">
-                                  <img src="images/placeholder.png" />
+                                  <img src="images/placeholder.png" alt="User avatar placeholder" />
     
                                   <div class="usercard-title">
                                     <div class="usercard-nickname">
@@ -2647,7 +2647,7 @@
                                 </div>
                               </li>
                               <!-- <div class="loading_bottom">
-                                <img src="images/loading-1.gif" height="40px" />
+                                <img src="images/loading-1.gif" height="40px" alt="Loading" />
                               </div> -->
                             </ul>
                           </div>
