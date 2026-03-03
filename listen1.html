@@ -78,6 +78,7 @@
   </head>
 
   <body>
+    <a href="#main-content" class="visually-hidden">Skip to main content</a>
     <div ng-controller="ProfileController" ng-init="initProfile()">
       <div class="body" ng-if="theme==='white' || theme==='black' ">
         <div
@@ -91,7 +92,7 @@
           <div ng-controller="AuthController" ng-init="refreshAuthStatus()">
             <div>
               <div ng-controller="NavigationController">
-                <div class="wrap">
+                <div class="wrap" id="main-content">
                   <!-- dialog-->
                   <div class="shadow" ng-hide="is_dialog_hidden==1"></div>
                   <div
@@ -101,13 +102,13 @@
                   >
                     <div class="dialog-header">
                       <span>{{ dialog_title }}</span
-                      ><span class="dialog-close" ng-click="closeDialog()">×</span>
+                      ><span class="dialog-close" ng-click="closeDialog()" role="button" tabindex="0" aria-label="Close dialog">×</span>
                     </div>
                     <div class="dialog-body">
                       <!-- choose playlist dialog-->
                       <ul class="dialog-playlist" ng-show="dialog_type==0">
                         <li class="detail-add" ng-click="newDialogOption(1)">
-                          <img src="images/mycover.jpg" />
+                          <img src="images/mycover.jpg" alt="Create new playlist"/>
                           <h2>{{_CREATE_PLAYLIST}}</h2>
                         </li>
                         <li
@@ -116,7 +117,7 @@
                           ng-class-even="'even'"
                           ng-click="chooseDialogOption(playlist.info.id)"
                         >
-                          <img ng-src="{{ playlist.info.cover_img_url }}" />
+                          <img ng-src="{{ playlist.info.cover_img_url }}" alt="{{ playlist.info.title }}"/>
                           <h2>{{ playlist.info.title }}</h2>
                         </li>
                       </ul>
@@ -231,7 +232,7 @@
                           ng-class-even="'even'"
                           ng-click="mergePlaylist(playlist.info.id)"
                         >
-                          <img ng-src="{{ playlist.info.cover_img_url }}" />
+                          <img ng-src="{{ playlist.info.cover_img_url }}" alt="{{ playlist.info.title }}"/>
                           <h2>{{ playlist.info.title }}</h2>
                         </li>
                       </ul>
@@ -423,7 +424,7 @@
                         </ul>
                         <div class="menu-title" ng-init="loadMyPlaylist();">
                           <div class="title">{{_CREATED_PLAYLIST}}</div>
-                          <svg class="feather icon" ng-click="showDialog(5)">
+                          <svg class="feather icon" ng-click="showDialog(5)" aria-hidden="true" role="button" tabindex="0" aria-label="Add playlist">
                             <use href="#plus-square"></use>
                           </svg>
                         </div>
@@ -441,7 +442,7 @@
                             drag-zone-title="i.info.title"
                           >
                             <div class="sidebar-block">
-                              <svg class="feather">
+                              <svg class="feather" aria-hidden="true">
                                 <use href="#disc"></use>
                               </svg>
                               <a>{{i.info.title}}</a>
@@ -465,7 +466,7 @@
                             drag-zone-title="i.info.title"
                           >
                             <div class="sidebar-block">
-                              <svg class="feather">
+                              <svg class="feather" aria-hidden="true">
                                 <use href="#disc"></use>
                               </svg>
                               <a>{{i.info.title}}</a>
@@ -478,10 +479,11 @@
                     <div class="content" ng-controller="InstantSearchController">
                       <div class="navigation">
                         <div class="backfront">
-                          <span class="icon li-back" ng-click="popWindow()"></span>
+                          <span class="icon li-back" ng-click="popWindow()" role="button" tabindex="0" aria-label="Go back"></span>
                           <span
                             class="icon li-advance"
                             ng-click="forwardWindow()"
+                            role="button" tabindex="0" aria-label="Go forward"
                           ></span>
                         </div>
                         <div class="search">
@@ -489,6 +491,7 @@
                             class="form-control search-input"
                             id="search-input"
                             type="text"
+                            aria-label="Search music"
                             ng-model="keywords"
                             placeholder="{{_SEARCH_PLACEHOLDER}}"
                             ng-model-options="{debounce: 500}"
@@ -499,8 +502,10 @@
                           ng-class="{ 'active': (current_tag==4) && (window_url_stack.length ==0)}"
                           ng-click="showTag(5)"
                           class="settings"
+                          role="button" tabindex="0"
+                          aria-label="User settings"
                         >
-                          <span class="icon">
+                          <span class="icon" aria-hidden="true">
                             <svg class="feather">
                               <use href="#users"></use>
                             </svg>
@@ -510,17 +515,19 @@
                           ng-class="{ 'active': (current_tag==4) && (window_url_stack.length ==0)}"
                           ng-click="showTag(4)"
                           class="settings"
+                          role="button" tabindex="0"
+                          aria-label="Extension settings"
                         >
-                          <span class="icon li-setting"></span>
+                          <span class="icon li-setting" aria-hidden="true"></span>
                         </div>
                         <div ng-if="!isChrome && !isMac" class="window-control">
-                          <svg class="icon" window-control="window_min">
+                          <svg class="icon" window-control="window_min" aria-hidden="true">
                             <use href="#minimize-2"></use>
                           </svg>
-                          <svg class="icon" window-control="window_max">
+                          <svg class="icon" window-control="window_max" aria-hidden="true">
                             <use href="#maximize"></use>
                           </svg>
-                          <svg class="icon" window-control="window_close">
+                          <svg class="icon" window-control="window_close" aria-hidden="true">
                             <use href="#x"></use>
                           </svg>
                         </div>
@@ -597,12 +604,14 @@
                                     <img
                                       ng-src="{{i.cover_img_url}}"
                                       ng-click="showPlaylist(i.id)"
+                                      alt="{{ i.title }}"
                                     />
                                     <div
                                       class="bottom"
                                       ng-click="directplaylist(i.id)"
+                                      role="button" tabindex="0" aria-label="Play playlist"
                                     >
-                                      <svg class="feather">
+                                      <svg class="feather" aria-hidden="true">
                                         <use href="#play-circle"></use>
                                       </svg>
                                     </div>
@@ -651,12 +660,14 @@
                                     <img
                                       ng-src="{{i.cover_img_url}}"
                                       ng-click="showPlaylist(i.id)"
+                                      alt="{{ i.title }}"
                                     />
                                     <div
                                       class="bottom"
                                       ng-click="directplaylist(i.id)"
+                                      role="button" tabindex="0" aria-label="Play playlist"
                                     >
-                                      <svg class="feather">
+                                      <svg class="feather" aria-hidden="true">
                                         <use href="#play-circle"></use>
                                       </svg>
                                     </div>
