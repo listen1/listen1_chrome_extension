@@ -943,6 +943,7 @@ class netease {
           });
         }));
       },
+      fail: this.logout,
     };
   }
 
@@ -951,12 +952,23 @@ class netease {
   }
 
   static logout() {
-    cookieRemove(
-      {
-        url: 'https://music.163.com',
-        name: 'MUSIC_U',
-      },
-      (cookie) => {}
+    async.concat(
+      [
+        {
+          url: 'https://music.163.com',
+          name: '_ntes_nuid',
+        },
+        {
+          url: 'https://music.163.com',
+          name: '_ntes_nnid',
+        },
+        {
+          url: 'https://music.163.com',
+          name: 'MUSIC_U',
+        },
+      ],
+      cookieRemove,
+      () => {}
     );
   }
 }
