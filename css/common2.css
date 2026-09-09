@@ -378,11 +378,11 @@ https://stackoverflow.com/questions/19889615/can-an-angular-directive-pass-argum
   color: var(--text-default-color);
 }
 .navigation .backfront {
-  flex: 0 0 45px;
+  flex: 1;
   line-height: 46px;
   vertical-align: middle;
   padding: 0 13px;
-  flex: 1;
+  white-space: nowrap;
 }
 
 .navigation .search {

@@ -275,6 +275,7 @@ https://stackoverflow.com/questions/19889615/can-an-angular-directive-pass-argum
   line-height: 46px;
   vertical-align: middle;
   padding: 0 13px;
+  white-space: nowrap;
 }
 
 .navigation .search {
