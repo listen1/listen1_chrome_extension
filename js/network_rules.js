@@ -16,15 +16,18 @@ const BILIBILI_REFERER = 'https://www.bilibili.com/';
 const BILIBILI_REFERER_RULE_ID = 9001;
 
 // Media/API endpoints of the other music providers: their referer must not be
-// replaced by the bilibili one.
+// replaced by the bilibili one. Netease is the odd one out: its api lives on
+// 163.com but the audio files are served from music.126.net.
 const NON_BILIBILI_REQUEST_DOMAINS = [
   '163.com',
+  '126.net',
   'qq.com',
   'kugou.com',
   'kuwo.cn',
   'migu.cn',
   'taihe.com',
   'dmhmusic.com',
+  'xiami.com',
   'github.com',
   'githubusercontent.com',
 ];

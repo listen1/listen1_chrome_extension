@@ -285,6 +285,15 @@ test('the session rule excludes every other provider', () => {
   );
 });
 
+// Netease serves audio from music.126.net, not from 163.com. Missing this made
+// the extension stamp a bilibili referer on netease playback.
+test('netease audio host is excluded', () => {
+  const rule = NetworkRules.buildRefererRule('abcdefghijklmnop');
+  const excluded = rule.condition.excludedRequestDomains;
+  assert.ok(excluded.includes('126.net'));
+  assert.equal(excluded.includes('bilivideo.com'), false);
+});
+
 test('bilibili media domains are not excluded', () => {
   const rule = NetworkRules.buildRefererRule('abcdefghijklmnop');
   assert.equal(
