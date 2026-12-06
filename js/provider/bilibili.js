@@ -1,4 +1,5 @@
 let wbi_key = null;
+let wbi_key_at = 0;
 /* global getParameterByName */
 // eslint-disable-next-line no-unused-vars
 /* global cookieSet cookieGet */
@@ -9,9 +10,15 @@ const BI_PROBE_TIMEOUT = 4000;
 // api calls out and stop calling entirely for a while once we get a 412.
 const BI_MIN_INTERVAL = 350;
 const BI_RISK_COOLDOWN = 30000;
+// WBI keys rotate, so a page that stays open for hours must not keep signing
+// with the key it fetched at startup.
+const BI_WBI_KEY_TTL = 10 * 60 * 1000;
+// -352 / -401 mean "the signature did not check out", not "this track is gone".
+const BI_WBI_STALE_CODES = [-352, -401];
 // Resolved urls are valid for a while; reusing them keeps playback from firing
 // two more api calls right after a playlist check.
 const BI_URL_CACHE_TTL = 5 * 60 * 1000;
+const BI_URL_CACHE_MAX = 200;
 // -404: 稿件不存在, 62002/62004: 稿件不可见
 const BI_DEAD_CODES = [-404, 62002, 62004];
 // -403: 权限/地区/付费限制
@@ -20,8 +27,12 @@ const BI_RESTRICTED_CODES = [-403, 403];
 const BI_TRANSIENT_CODES = [-412, 412, -352, 509];
 const BI_RISK_COOLDOWN_STATE = {
   lastCall: 0,
-  until: 0,
   queue: Promise.resolve(),
+  // Risk control is per endpoint: bilibili can 412 the unsigned endpoints while
+  // the signed ones still answer, and the other way round. Cooling both would
+  // take playback down even though only one of them is actually blocked.
+  wbi: 0,
+  plain: 0,
 };
 const BI_URL_CACHE = new Map();
 // eslint-disable-next-line no-unused-vars
@@ -57,14 +68,16 @@ class bilibili {
 
   static clear_wbi_key() {
     wbi_key = null;
+    wbi_key_at = 0;
   }
 
   static get_wbi_key() {
-    if (wbi_key) {
+    if (wbi_key && Date.now() - wbi_key_at < BI_WBI_KEY_TTL) {
       return Promise.resolve(wbi_key);
     }
     return bilibili.fetch_wbi_key().then((key) => {
       wbi_key = key;
+      wbi_key_at = Date.now();
       return key;
     });
   }
@@ -297,6 +310,13 @@ class bilibili {
             mid: artist_id,
           })
           .then((response) => {
+            if (!response || !response.data || !response.data.data) {
+              // The signed request resolves to undefined when both attempts
+              // fail; without this guard the access below throws and fn
+              // never runs.
+              fn({ tracks: [], info: { title: '' } });
+              return undefined;
+            }
             const info = {
               cover_img_url: response.data.data.face,
               title: response.data.data.name,
@@ -357,23 +377,29 @@ class bilibili {
     };
   }
 
-  static bi_set_risk_cooldown() {
-    BI_RISK_COOLDOWN_STATE.until = Date.now() + BI_RISK_COOLDOWN;
+  static bi_set_risk_cooldown(scheme) {
+    BI_RISK_COOLDOWN_STATE[scheme === 'wbi' ? 'wbi' : 'plain'] =
+      Date.now() + BI_RISK_COOLDOWN;
+  }
+
+  static bi_is_cooled(scheme) {
+    return (
+      Date.now() < BI_RISK_COOLDOWN_STATE[scheme === 'wbi' ? 'wbi' : 'plain']
+    );
   }
 
   /**
    * Run an api call through a serial queue with a minimum gap between calls.
-   * While a risk cooldown is active the call is not sent at all, which keeps a
-   * burst from turning into a much longer ban.
+   * While the cooldown of that endpoint is active the call is not sent at all,
+   * which keeps a burst from turning into a much longer ban.
    *
-   * `bypassCooldown` is meant for the fallback call only: when one endpoint is
-   * risk controlled the other one is the way out, so it must not be swallowed
-   * by the cooldown that the failed attempt just installed.
+   * The cooldown is tracked per endpoint (`scheme` is `wbi` or `plain`), so a
+   * 412 on one of them does not block the way out through the other one.
    */
   static bi_schedule(task, options) {
-    const bypass = !!(options && options.bypassCooldown);
+    const scheme = options && options.scheme === 'wbi' ? 'wbi' : 'plain';
     const run = () => {
-      if (!bypass && Date.now() < BI_RISK_COOLDOWN_STATE.until) {
+      if (bilibili.bi_is_cooled(scheme)) {
         return Promise.resolve({ code: 412, cooled: true });
       }
       const wait = Math.max(
@@ -393,44 +419,8 @@ class bilibili {
     return next;
   }
 
-  /**
-   * Make sure a real buvid3 cookie exists. The previous implementation wrote
-   * `buvid3=0`, which looks like a forged device id and helps trigger the 412
-   * risk control answer.
-   */
-  static bi_prepare_cookies() {
-    if (typeof chrome === 'undefined' || !chrome.cookies) {
-      return Promise.resolve();
-    }
-    return chrome.cookies
-      .get({ url: 'https://api.bilibili.com/', name: 'buvid3' })
-      .then((cookie) => {
-        if (cookie) {
-          return null;
-        }
-        return fetch('https://api.bilibili.com/x/frontend/finger/spi')
-          .then((response) => response.json())
-          .then((json) => {
-            const b3 = json && json.data && json.data.b_3;
-            if (!b3) {
-              return null;
-            }
-            return chrome.cookies.set({
-              url: 'https://www.bilibili.com/',
-              domain: '.bilibili.com',
-              name: 'buvid3',
-              value: b3,
-              path: '/',
-              secure: true,
-              sameSite: 'no_restriction',
-              expirationDate: Math.floor(Date.now() / 1000) + 31536000,
-            });
-          });
-      })
-      .catch(() => null);
-  }
-
   static bi_get(target_url, timeout, options) {
+    const scheme = options && options.scheme === 'wbi' ? 'wbi' : 'plain';
     return bilibili.bi_schedule(
       () =>
         axios
@@ -442,14 +432,14 @@ class bilibili {
           .then((response) => {
             const { data } = response;
             if (data && data.code === -412) {
-              bilibili.bi_set_risk_cooldown();
+              bilibili.bi_set_risk_cooldown(scheme);
             }
             return data;
           })
           .catch((err) => {
             const status = err && err.response ? err.response.status : 0;
             if (status === 412) {
-              bilibili.bi_set_risk_cooldown();
+              bilibili.bi_set_risk_cooldown(scheme);
               return { code: 412 };
             }
             if (err && err.code === 'ECONNABORTED') {
@@ -457,7 +447,7 @@ class bilibili {
             }
             return { code: 'network' };
           }),
-      options
+      { scheme }
     );
   }
 
@@ -540,7 +530,10 @@ class bilibili {
         }
         const { status } = response;
         if (status === 200 || status === 206 || status === 304) {
-          return 'ok';
+          // An expired url sometimes answers 200 with an html error page
+          // instead of failing, which would mark a dead track as playable.
+          const type = response.headers.get('content-type') || '';
+          return /text\/html/i.test(type) ? 'bad' : 'ok';
         }
         if (
           status === 403 ||
@@ -581,13 +574,27 @@ class bilibili {
    * legacy unsigned `x/web-interface/view` and `x/player/playurl` endpoints
    * between answering normally and answering 412 at random, while the `wbi/`
    * variants keep working in both states. So sign first and keep the plain
-   * endpoints as a fallback (they are also unblocked during a risk cooldown,
-   * see `bi_schedule`).
+   * endpoints as a fallback. The fallback is a separate cooldown bucket (see
+   * `bi_schedule`), so a 412 on one endpoint never blocks the other one.
+   *
+   * A signature error is reported as a normal HTTP 200 payload, so it cannot be
+   * caught from a rejected promise: check the code and retry with a fresh key.
    */
   static bi_wbi_get(target_url, params) {
-    return bilibili
-      .enc_wbi({ ...params })
-      .then((query) => bilibili.bi_get(`${target_url}?${query}`))
+    const request = () =>
+      bilibili
+        .enc_wbi({ ...params })
+        .then((query) =>
+          bilibili.bi_get(`${target_url}?${query}`, null, { scheme: 'wbi' })
+        );
+    return request()
+      .then((data) => {
+        if (data && BI_WBI_STALE_CODES.indexOf(data.code) !== -1) {
+          bilibili.clear_wbi_key();
+          return request();
+        }
+        return data;
+      })
       .catch(() => null);
   }
 
@@ -601,11 +608,7 @@ class bilibili {
           return data;
         }
         return bilibili
-          .bi_get(
-            `https://api.bilibili.com/x/web-interface/view?bvid=${bvid}`,
-            null,
-            { bypassCooldown: true }
-          )
+          .bi_get(`https://api.bilibili.com/x/web-interface/view?bvid=${bvid}`)
           .then((plain) =>
             plain && plain.code === 0
               ? plain
@@ -627,9 +630,7 @@ class bilibili {
         }
         return bilibili
           .bi_get(
-            `https://api.bilibili.com/x/player/playurl?fnval=16&bvid=${bvid}&cid=${cid}`,
-            null,
-            { bypassCooldown: true }
+            `https://api.bilibili.com/x/player/playurl?fnval=16&bvid=${bvid}&cid=${cid}`
           )
           .then((plain) =>
             plain && plain.code === 0
@@ -701,6 +702,32 @@ class bilibili {
       });
   }
 
+  static bi_cache_put(trackId, result) {
+    BI_URL_CACHE.set(trackId, { at: Date.now(), result });
+    if (BI_URL_CACHE.size <= BI_URL_CACHE_MAX) {
+      return;
+    }
+    const now = Date.now();
+    BI_URL_CACHE.forEach((value, key) => {
+      if (now - value.at >= BI_URL_CACHE_TTL) {
+        BI_URL_CACHE.delete(key);
+      }
+    });
+    const overflow = BI_URL_CACHE.size - BI_URL_CACHE_MAX;
+    if (overflow <= 0) {
+      return;
+    }
+    // Map keeps insertion order, so the first entries are the oldest ones.
+    let dropped = 0;
+    BI_URL_CACHE.forEach((value, key) => {
+      if (dropped >= overflow) {
+        return;
+      }
+      BI_URL_CACHE.delete(key);
+      dropped += 1;
+    });
+  }
+
   /**
    * Resolve a bilibili track into a playable audio url.
    * Never rejects, always reports a machine readable reason.
@@ -713,7 +740,7 @@ class bilibili {
     }
     return bilibili.bi_resolve_track(trackId).then((result) => {
       if (result.url) {
-        BI_URL_CACHE.set(trackId, { at: Date.now(), result });
+        bilibili.bi_cache_put(trackId, result);
       }
       return result;
     });
@@ -763,20 +790,18 @@ class bilibili {
           keyword
         )}&category_id=&search_type=video&dynamic_offset=0&preload=true&com2co=true`;
 
-        bilibili.bi_prepare_cookies().then(() => {
-          bilibili.bi_get(target_url).then((data) => {
-            if (!data || !data.data) {
-              fn({ result: [], total: 0 });
-              return;
-            }
-            const result = data.data.result.map((song) =>
-              this.bi_convert_song2(song)
-            );
-            const total = data.data.numResults;
-            fn({
-              result,
-              total,
-            });
+        bilibili.bi_get(target_url).then((data) => {
+          if (!data || !data.data) {
+            fn({ result: [], total: 0 });
+            return;
+          }
+          const result = data.data.result.map((song) =>
+            this.bi_convert_song2(song)
+          );
+          const total = data.data.numResults;
+          fn({
+            result,
+            total,
           });
         });
       },
