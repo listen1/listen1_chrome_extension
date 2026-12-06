@@ -112,7 +112,12 @@ test('keyOf returns an empty key for malformed tracks', () => {
 });
 
 test('set + apply overrides the visible fields and keeps the original', () => {
-  const song = { id: 'netrack_9', source: 'netease', title: 'Old', artist: 'A' };
+  const song = {
+    id: 'netrack_9',
+    source: 'netease',
+    title: 'Old',
+    artist: 'A',
+  };
   TrackMeta.set(song, { title: ' New title ', artist: '' });
   const stored = TrackMeta.get(song);
   assert.deepEqual(stored, { title: 'New title' });
@@ -259,7 +264,10 @@ test('the session rule is scoped to this extension', () => {
   const rule = NetworkRules.buildRefererRule('abcdefghijklmnop');
   same(rule.condition.initiatorDomains, ['abcdefghijklmnop']);
   same(rule.condition.resourceTypes, ['media', 'xmlhttprequest']);
-  assert.equal(rule.action.requestHeaders[0].value, 'https://www.bilibili.com/');
+  assert.equal(
+    rule.action.requestHeaders[0].value,
+    'https://www.bilibili.com/'
+  );
 });
 
 test('the session rule excludes every other provider', () => {
@@ -324,6 +332,62 @@ locales.forEach((locale) => {
     same(missing, []);
   });
 });
+
+console.log('\nbilibili endpoint fallback');
+
+async function asyncTest(name, fn) {
+  try {
+    await fn();
+    passed += 1;
+    console.log(`  ok   ${name}`);
+  } catch (error) {
+    failures.push({ name, error });
+    console.log(`  FAIL ${name}`);
+    console.log(`       ${error.message}`);
+  }
+}
+
+// A context whose api calls always answer "fine", so the only thing that can
+// produce a failure is the risk cooldown logic itself.
+const plainCalls = [];
+const fallbackContext = loadInContext('js/provider/bilibili.js', 'bilibili', {
+  axios: {
+    get: (url) => {
+      plainCalls.push(url);
+      return Promise.resolve({ data: { code: 0, data: { title: 'plain' } } });
+    },
+  },
+  localStorage: createLocalStorage(),
+  DOMParser: class {},
+});
+const fb = fallbackContext.bilibili;
+
+await asyncTest('bi_schedule drops calls during a risk cooldown', async () => {
+  fb.bi_set_risk_cooldown();
+  const result = await fb.bi_schedule(() => Promise.resolve('ran'));
+  same(result, { code: 412, cooled: true });
+});
+
+await asyncTest('bypassCooldown still runs the task', async () => {
+  const result = await fb.bi_schedule(() => Promise.resolve('ran'), {
+    bypassCooldown: true,
+  });
+  assert.equal(result, 'ran');
+});
+
+await asyncTest(
+  'bi_view falls back while the risk cooldown is active',
+  async () => {
+    plainCalls.length = 0;
+    const view = await fb.bi_view('BV1fallback1');
+    assert.equal(view.code, 0);
+    assert.equal(view.data.title, 'plain');
+    same(
+      plainCalls.filter((url) => url.indexOf('/x/web-interface/view?') !== -1),
+      ['https://api.bilibili.com/x/web-interface/view?bvid=BV1fallback1']
+    );
+  }
+);
 
 console.log(`\n${passed} passed, ${failures.length} failed\n`);
 if (failures.length > 0) {

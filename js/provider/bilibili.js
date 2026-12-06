@@ -365,10 +365,15 @@ class bilibili {
    * Run an api call through a serial queue with a minimum gap between calls.
    * While a risk cooldown is active the call is not sent at all, which keeps a
    * burst from turning into a much longer ban.
+   *
+   * `bypassCooldown` is meant for the fallback call only: when one endpoint is
+   * risk controlled the other one is the way out, so it must not be swallowed
+   * by the cooldown that the failed attempt just installed.
    */
-  static bi_schedule(task) {
+  static bi_schedule(task, options) {
+    const bypass = !!(options && options.bypassCooldown);
     const run = () => {
-      if (Date.now() < BI_RISK_COOLDOWN_STATE.until) {
+      if (!bypass && Date.now() < BI_RISK_COOLDOWN_STATE.until) {
         return Promise.resolve({ code: 412, cooled: true });
       }
       const wait = Math.max(
@@ -425,32 +430,34 @@ class bilibili {
       .catch(() => null);
   }
 
-  static bi_get(target_url, timeout) {
-    return bilibili.bi_schedule(() =>
-      axios
-        .get(target_url, {
-          timeout: timeout || BI_REQUEST_TIMEOUT,
-          responseType: 'json',
-          withCredentials: true,
-        })
-        .then((response) => {
-          const { data } = response;
-          if (data && data.code === -412) {
-            bilibili.bi_set_risk_cooldown();
-          }
-          return data;
-        })
-        .catch((err) => {
-          const status = err && err.response ? err.response.status : 0;
-          if (status === 412) {
-            bilibili.bi_set_risk_cooldown();
-            return { code: 412 };
-          }
-          if (err && err.code === 'ECONNABORTED') {
-            return { code: 'timeout' };
-          }
-          return { code: 'network' };
-        })
+  static bi_get(target_url, timeout, options) {
+    return bilibili.bi_schedule(
+      () =>
+        axios
+          .get(target_url, {
+            timeout: timeout || BI_REQUEST_TIMEOUT,
+            responseType: 'json',
+            withCredentials: true,
+          })
+          .then((response) => {
+            const { data } = response;
+            if (data && data.code === -412) {
+              bilibili.bi_set_risk_cooldown();
+            }
+            return data;
+          })
+          .catch((err) => {
+            const status = err && err.response ? err.response.status : 0;
+            if (status === 412) {
+              bilibili.bi_set_risk_cooldown();
+              return { code: 412 };
+            }
+            if (err && err.code === 'ECONNABORTED') {
+              return { code: 'timeout' };
+            }
+            return { code: 'network' };
+          }),
+      options
     );
   }
 
@@ -570,9 +577,12 @@ class bilibili {
   }
 
   /**
-   * Call a bilibili api through the WBI signature scheme. Since 2025 bilibili
-   * answers 412 to the legacy unsigned `x/web-interface/view` and
-   * `x/player/playurl` endpoints, while the `wbi/` variants keep working.
+   * Call a bilibili api through the WBI signature scheme. Bilibili switches the
+   * legacy unsigned `x/web-interface/view` and `x/player/playurl` endpoints
+   * between answering normally and answering 412 at random, while the `wbi/`
+   * variants keep working in both states. So sign first and keep the plain
+   * endpoints as a fallback (they are also unblocked during a risk cooldown,
+   * see `bi_schedule`).
    */
   static bi_wbi_get(target_url, params) {
     return bilibili
@@ -591,7 +601,11 @@ class bilibili {
           return data;
         }
         return bilibili
-          .bi_get(`https://api.bilibili.com/x/web-interface/view?bvid=${bvid}`)
+          .bi_get(
+            `https://api.bilibili.com/x/web-interface/view?bvid=${bvid}`,
+            null,
+            { bypassCooldown: true }
+          )
           .then((plain) =>
             plain && plain.code === 0
               ? plain
@@ -613,7 +627,9 @@ class bilibili {
         }
         return bilibili
           .bi_get(
-            `https://api.bilibili.com/x/player/playurl?fnval=16&bvid=${bvid}&cid=${cid}`
+            `https://api.bilibili.com/x/player/playurl?fnval=16&bvid=${bvid}&cid=${cid}`,
+            null,
+            { bypassCooldown: true }
           )
           .then((plain) =>
             plain && plain.code === 0
