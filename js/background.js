@@ -1,5 +1,15 @@
 /* eslint-disable no-unused-vars */
-/* global GithubClient */
+/* global GithubClient NetworkRules importScripts */
+// Session rules are dropped when the browser closes or the extension is
+// updated, so install them from the service worker as well: the page only
+// installs them when it happens to be open.
+if (typeof importScripts === 'function') {
+  importScripts('network_rules.js');
+}
+if (typeof NetworkRules !== 'undefined') {
+  chrome.runtime.onInstalled.addListener(() => NetworkRules.setup());
+  chrome.runtime.onStartup.addListener(() => NetworkRules.setup());
+}
 chrome.action.onClicked.addListener((tab) => {
   chrome.tabs.create(
     {
@@ -197,7 +207,6 @@ chrome.action.onClicked.addListener((tab) => {
 //     ['requestHeaders', 'blocking']
 //   );
 // }
-
 
 /**
  * Get tokens.

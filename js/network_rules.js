@@ -69,7 +69,13 @@ const NetworkRules = {
         addRules: [rule],
       })
       .then(() => true)
-      .catch(() => false);
+      .catch((error) => {
+        // A rule that silently fails to install looks exactly like a broken
+        // cdn, so leave a trace instead of swallowing the reason.
+        // eslint-disable-next-line no-console
+        console.warn('listen1: bilibili referer rule not installed', error);
+        return false;
+      });
   },
 };
 
