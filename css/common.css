@@ -899,7 +899,7 @@ ul.detail-songlist li .tools .icon {
   width: 16px;
   color: #9d9d9d;
   margin-top: 2px;
-  margin-right: 10px;
+  margin-right: 6px;
 }
 /* page song detail end */
 
@@ -1800,3 +1800,73 @@ svg.searchspinner {
   border-radius: var(--default-border-radius);
 }
 /* widget all-playlist-filter end */
+
+/* track detect start */
+.track-probe {
+  display: none;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.track-probe.probe-checking {
+  display: inline-block;
+  background-color: #b0b0b0;
+  animation: track-probe-pulse 1s ease-in-out infinite;
+}
+.track-probe.probe-dead {
+  display: inline-block;
+  background-color: #e74c3c;
+}
+.track-probe.probe-unavailable {
+  display: inline-block;
+  background-color: #f1c40f;
+}
+@keyframes track-probe-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.detail-edit-button svg {
+  width: 15px;
+  height: 15px;
+  vertical-align: middle;
+}
+.dialog-edittrack .form-group {
+  margin-bottom: 6px;
+}
+.dialog-edittrack label {
+  display: block;
+  height: 26px;
+  line-height: 26px;
+}
+.dialog-edittrack textarea {
+  width: 100%;
+  font-family: inherit;
+  resize: vertical;
+}
+.track-edit-tip {
+  font-size: 12px;
+  opacity: 0.7;
+  margin: 4px 0 0 0;
+}
+.dialog.dialog-tall {
+  width: 460px;
+  height: 600px;
+}
+.dialog.dialog-tall .dialog-body {
+  height: 540px;
+}
+.dialog-edittrack .buttons {
+  position: relative;
+}
+.dialog-edittrack .buttons .reset-button {
+  position: absolute;
+  right: 0;
+}
+/* track detect end */

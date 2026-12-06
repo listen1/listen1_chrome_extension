@@ -3,6 +3,7 @@
 /* eslint-disable import/no-unresolved */
 /* eslint-disable global-require */
 /* global angular notyf i18next MediaService l1Player hotkeys GithubClient isElectron require getLocalStorageValue getPlayer getPlayerAsync addPlayerListener smoothScrollTo lastfm */
+/* global TrackMeta */
 
 function getCSSStringFromSetting(setting) {
   let { backgroundAlpha } = setting;
@@ -124,7 +125,7 @@ angular.module('listenone').controller('PlayController', [
       const defaultSettings = {
         playmode: 0,
         nowplaying_track_id: -1,
-        volume: 90,
+        volume: 100,
       };
       const localSettings = localStorage.getObject('player-settings');
       if (localSettings === null) {
@@ -138,7 +139,7 @@ angular.module('listenone').controller('PlayController', [
 
       $scope.volume = $scope.settings.volume;
       if ($scope.volume === null) {
-        $scope.volume = 90;
+        $scope.volume = 100;
         $scope.saveLocalSettings();
       } else {
         l1Player.setVolume($scope.volume);
@@ -660,18 +661,23 @@ angular.module('listenone').controller('PlayController', [
             if (lastfm.isAuthorized()) {
               lastfm.sendNowPlaying(track.title, track.artist, () => {});
             }
-            MediaService.getLyric(
-              msg.data.currentPlaying.id,
-              msg.data.currentPlaying.album_id,
-              track.lyric_url,
-              track.tlyric_url
-            ).success((res) => {
-              const { lyric, tlyric } = res;
-              if (!lyric) {
-                return;
-              }
-              $scope.lyricArray = parseLyric(lyric, tlyric);
-            });
+            const lyricOverride = TrackMeta.lyric(track);
+            if (lyricOverride) {
+              $scope.lyricArray = parseLyric(lyricOverride, '');
+            } else {
+              MediaService.getLyric(
+                msg.data.currentPlaying.id,
+                msg.data.currentPlaying.album_id,
+                track.lyric_url,
+                track.tlyric_url
+              ).success((res) => {
+                const { lyric, tlyric } = res;
+                if (!lyric) {
+                  return;
+                }
+                $scope.lyricArray = parseLyric(lyric, tlyric);
+              });
+            }
             $scope.lastTrackId = msg.data.currentPlaying.id;
             if (isElectron()) {
               const { ipcRenderer } = require('electron');

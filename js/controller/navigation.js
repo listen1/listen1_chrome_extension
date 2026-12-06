@@ -4,6 +4,7 @@
 /* eslint-disable no-unused-vars */
 /* eslint-disable no-param-reassign */
 /* global angular notyf i18next MediaService l1Player hotkeys isElectron require GithubClient lastfm */
+/* global TrackMeta probeTracks ProbeStatus probeResultText */
 // control main view of page, it can be called any place
 angular.module('listenone').controller('NavigationController', [
   '$scope',
@@ -24,6 +25,11 @@ angular.module('listenone').controller('NavigationController', [
     $scope.dialog_song = '';
     $scope.dialog_type = 0;
     $scope.dialog_title = '';
+
+    $scope.is_detecting = false;
+    $scope.probe_done = 0;
+    $scope.probe_total = 0;
+    $scope.track_edit = null;
 
     $scope.isDoubanLogin = false;
 
@@ -93,7 +99,7 @@ angular.module('listenone').controller('NavigationController', [
       }
       const listId = new URL(url, window.location).searchParams.get('list_id');
       MediaService.getPlaylist(listId).success((data) => {
-        $scope.songs = data.tracks;
+        $scope.songs = TrackMeta.applyAll(data.tracks);
         $scope.list_id = data.info.id;
         $scope.cover_img_url = data.info.cover_img_url;
         $scope.playlist_title = data.info.title;
@@ -186,7 +192,7 @@ angular.module('listenone').controller('NavigationController', [
           $scope.popWindow();
           return;
         }
-        $scope.songs = data.tracks;
+        $scope.songs = TrackMeta.applyAll(data.tracks);
         $scope.cover_img_url = data.info.cover_img_url;
         $scope.playlist_title = data.info.title;
         $scope.playlist_source_url = data.info.source_url;
@@ -217,8 +223,8 @@ angular.module('listenone').controller('NavigationController', [
     $scope.showDialog = (dialog_type, data) => {
       $scope.is_dialog_hidden = 0;
       $scope.dialog_data = data;
-      const dialogWidth = 400;
-      const dialogHeight = 430;
+      const dialogWidth = dialog_type === 13 ? 460 : 400;
+      const dialogHeight = dialog_type === 13 ? 600 : 430;
       const left = window.innerWidth / 2 - dialogWidth / 2;
       const top = window.innerHeight / 2 - dialogHeight / 2;
 
@@ -288,6 +294,9 @@ angular.module('listenone').controller('NavigationController', [
       if (dialog_type === 12) {
         $scope.dialog_title = i18next.t('_PROXY_CONFIG');
       }
+      if (dialog_type === 13) {
+        $scope.dialog_title = i18next.t('_EDIT_TRACK');
+      }
     };
 
     $scope.onSidebarPlaylistDrop = (
@@ -347,7 +356,7 @@ angular.module('listenone').controller('NavigationController', [
           $scope.closeDialog();
           if (list_id === $scope.list_id) {
             $scope.$evalAsync(() => {
-              $scope.songs = playlist.tracks;
+              $scope.songs = TrackMeta.applyAll(playlist.tracks);
             });
           }
         });
@@ -378,7 +387,7 @@ angular.module('listenone').controller('NavigationController', [
           l1Player.addTrack($scope.dialog_song);
         }
         if (option_id === $scope.list_id) {
-          $scope.songs = playlist.tracks;
+          $scope.songs = TrackMeta.applyAll(playlist.tracks);
         }
       });
     };
@@ -446,6 +455,89 @@ angular.module('listenone').controller('NavigationController', [
         }
         notyf.success(i18next.t('_REMOVE_SONG_FROM_PLAYLIST_SUCCESS'));
       });
+    };
+
+    $scope.detectPlaylist = () => {
+      const { songs } = $scope;
+      const tracks = songs.slice();
+      if ($scope.is_detecting || tracks.length === 0) {
+        return;
+      }
+      $scope.is_detecting = true;
+      $scope.probe_done = 0;
+      $scope.probe_total = tracks.length;
+      tracks.forEach((song) => {
+        song.probeState = {
+          status: ProbeStatus.CHECKING,
+          text: i18next.t('_PROBE_CHECKING'),
+        };
+      });
+      probeTracks(tracks, (track, result, done) => {
+        if ($scope.songs !== songs) {
+          return;
+        }
+        $scope.$evalAsync(() => {
+          track.probeState = {
+            status: result.status,
+            reason: result.reason,
+            text: probeResultText(result),
+          };
+          $scope.probe_done = done;
+        });
+      }).then((results) => {
+        $scope.$evalAsync(() => {
+          $scope.is_detecting = false;
+          const dead = results.filter(
+            (item) => item.status === ProbeStatus.DEAD
+          ).length;
+          const unavailable = results.filter(
+            (item) => item.status === ProbeStatus.UNAVAILABLE
+          ).length;
+          notyf.info(i18next.t('_DETECT_DONE_NOTICE', { dead, unavailable }));
+        });
+      });
+    };
+
+    $scope.openTrackEditor = (song) => {
+      if (!song) {
+        return;
+      }
+      $scope.track_edit = {
+        title: song.title || '',
+        artist: song.artist || '',
+        album: song.album || '',
+        img_url: song.img_url || '',
+        lyric: TrackMeta.lyric(song),
+      };
+      $scope.showDialog(13, song);
+    };
+
+    $scope.saveTrackMeta = () => {
+      const song = $scope.dialog_data;
+      if (!song || !$scope.track_edit) {
+        return;
+      }
+      TrackMeta.set(song, $scope.track_edit);
+      TrackMeta.apply(song);
+      $scope.closeDialog();
+      notyf.success(i18next.t('_EDIT_TRACK_SUCCESS'));
+    };
+
+    $scope.resetTrackMeta = () => {
+      const song = $scope.dialog_data;
+      if (!song) {
+        return;
+      }
+      TrackMeta.clear(song);
+      TrackMeta.restore(song);
+      $scope.track_edit = {
+        title: song.title || '',
+        artist: song.artist || '',
+        album: song.album || '',
+        img_url: song.img_url || '',
+        lyric: '',
+      };
+      notyf.success(i18next.t('_EDIT_TRACK_RESET_SUCCESS'));
     };
 
     $scope.closeDialog = () => {
@@ -684,7 +776,7 @@ angular.module('listenone').controller('NavigationController', [
                 const list_id = 'lmplaylist_reserve';
                 MediaService.addPlaylist(list_id, [track]).success((res) => {
                   const { playlist } = res;
-                  $scope.songs = playlist.tracks;
+                  $scope.songs = TrackMeta.applyAll(playlist.tracks);
                   $scope.list_id = playlist.info.id;
                   $scope.cover_img_url = playlist.info.cover_img_url;
                   $scope.playlist_title = playlist.info.title;

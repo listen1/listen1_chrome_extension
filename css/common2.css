@@ -5,9 +5,8 @@ body {
   font-size: var(--text-default-size);
   color: var(--text-default-color);
   font-family: system-ui, 'PingFang SC', STHeiti, sans-serif;
- 
 }
-body .body{
+body .body {
   background-color: var(--color-body-bg);
   transition: background 0.2s;
   border-radius: 8px;
@@ -493,19 +492,19 @@ https://stackoverflow.com/questions/19889615/can-an-angular-directive-pass-argum
   color: var(--text-default-color);
   margin: 0 12px;
 }
-@media screen and (max-width:1000px){
+@media screen and (max-width: 1000px) {
   .playlist-covers li {
     flex: 0 1 calc(25% - 26px);
   }
 }
 
-@media screen and (min-width:1000px) and (max-width:1480px){
+@media screen and (min-width: 1000px) and (max-width: 1480px) {
   .playlist-covers li {
     flex: 0 1 calc(20% - 26px);
   }
 }
 
-@media screen and (min-width:1480px){
+@media screen and (min-width: 1480px) {
   .playlist-covers li {
     flex: 0 1 calc(16.66% - 26px);
   }
@@ -1259,7 +1258,7 @@ ul.detail-songlist li .tools .icon {
   width: 16px;
   color: #9d9d9d;
   margin-top: 2px;
-  margin-right: 10px;
+  margin-right: 6px;
 }
 /* page song detail end */
 
@@ -2732,3 +2731,85 @@ svg.searchspinner {
 }
 
 /* widget all-playlist-filter end */
+
+/* track detect start */
+/* The modern layout styles every `span` inside the row as a source chip, so the
+   status dot needs a more specific selector and fully reset dimensions. */
+.track-probe,
+ul.detail-songlist span.track-probe {
+  display: none;
+  width: 7px;
+  height: 7px;
+  min-height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  margin: 0 0 0 6px;
+  font-size: 0;
+  line-height: 0;
+  background-color: transparent;
+  vertical-align: middle;
+}
+.track-probe.probe-checking,
+ul.detail-songlist span.track-probe.probe-checking {
+  display: inline-block;
+  background-color: #b0b0b0;
+  animation: track-probe-pulse 1s ease-in-out infinite;
+}
+.track-probe.probe-dead,
+ul.detail-songlist span.track-probe.probe-dead {
+  display: inline-block;
+  background-color: #e74c3c;
+}
+.track-probe.probe-unavailable,
+ul.detail-songlist span.track-probe.probe-unavailable {
+  display: inline-block;
+  background-color: #f1c40f;
+}
+@keyframes track-probe-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.detail-edit-button svg {
+  width: 15px;
+  height: 15px;
+  vertical-align: middle;
+}
+.dialog-edittrack .form-group {
+  margin-bottom: 6px;
+}
+.dialog-edittrack label {
+  display: block;
+  height: 26px;
+  line-height: 26px;
+}
+.dialog-edittrack textarea {
+  width: 100%;
+  font-family: inherit;
+  resize: vertical;
+}
+.track-edit-tip {
+  font-size: 12px;
+  opacity: 0.7;
+  margin: 4px 0 0 0;
+}
+.dialog.dialog-tall {
+  width: 460px;
+  height: 600px;
+}
+.dialog.dialog-tall .dialog-body {
+  height: 540px;
+}
+.dialog-edittrack .buttons {
+  position: relative;
+}
+.dialog-edittrack .buttons .reset-button {
+  position: absolute;
+  right: 0;
+}
+/* track detect end */
