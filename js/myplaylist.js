@@ -1,5 +1,5 @@
 /* eslint-disable no-unused-vars */
-/* global getParameterByName */
+/* global getParameterByName TrackMeta */
 const myplaylistFactory = () => {
   function array_move(arr, old_index, new_index) {
     // https://stackoverflow.com/questions/5306680/move-an-array-element-from-one-array-position-to-another
@@ -128,7 +128,7 @@ const myplaylistFactory = () => {
 
     playlists.push(playlist_id);
     localStorage.setObject(key, playlists);
-    localStorage.setObject(playlist_id, playlist);
+    localStorage.setObject(playlist_id, TrackMeta.stripPlaylist(playlist));
   };
 
   const remove_myplaylist = (playlist_type, playlist_id) => {
@@ -169,7 +169,7 @@ const myplaylistFactory = () => {
     });
     playlist.tracks = newTracks;
 
-    localStorage.setObject(playlist_id, playlist);
+    localStorage.setObject(playlist_id, TrackMeta.stripPlaylist(playlist));
     return playlist;
   }
 
@@ -188,7 +188,7 @@ const myplaylistFactory = () => {
     }
     const offset = direction === 'top' ? 0 : 1;
     array_move(playlist.tracks, index, insertIndex + offset);
-    localStorage.setObject(playlist_id, playlist);
+    localStorage.setObject(playlist_id, TrackMeta.stripPlaylist(playlist));
     return playlist;
   }
 
@@ -199,7 +199,7 @@ const myplaylistFactory = () => {
     }
     const newtracks = playlist.tracks.filter((item) => item.id !== track_id);
     playlist.tracks = newtracks;
-    localStorage.setObject(playlist_id, playlist);
+    localStorage.setObject(playlist_id, TrackMeta.stripPlaylist(playlist));
   }
 
   function create_myplaylist(playlist_title, track) {
@@ -232,7 +232,7 @@ const myplaylistFactory = () => {
     }
     playlist.info.title = title;
     playlist.info.cover_img_url = cover_img_url;
-    localStorage.setObject(playlist_id, playlist);
+    localStorage.setObject(playlist_id, TrackMeta.stripPlaylist(playlist));
   }
 
   function myplaylist_containers(playlist_type, list_id) {

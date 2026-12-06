@@ -22,7 +22,10 @@ const TrackMeta = {
 
   all() {
     const stored = localStorage.getObject(this.STORAGE_KEY);
-    return stored || {};
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) {
+      return {};
+    }
+    return stored;
   },
 
   get(track) {
@@ -37,6 +40,23 @@ const TrackMeta = {
     localStorage.setObject(this.STORAGE_KEY, overrides);
   },
 
+  /**
+   * Only plain http(s) urls are allowed. The extension holds broad host
+   * permissions, so an edited cover url must not turn into a `javascript:` or
+   * `data:` payload that the template later renders.
+   */
+  isFetchableUrl(value) {
+    if (typeof value !== 'string' || value.trim() === '') {
+      return false;
+    }
+    try {
+      const { protocol } = new URL(value.trim());
+      return protocol === 'http:' || protocol === 'https:';
+    } catch (e) {
+      return false;
+    }
+  },
+
   set(track, patch) {
     const key = this.keyOf(track);
     if (!key) {
@@ -46,9 +66,13 @@ const TrackMeta = {
     const next = {};
     this.FIELDS.forEach((field) => {
       const value = patch[field];
-      if (typeof value === 'string' && value.trim() !== '') {
-        next[field] = value.trim();
+      if (typeof value !== 'string' || value.trim() === '') {
+        return;
       }
+      if (field === 'img_url' && !this.isFetchableUrl(value)) {
+        return;
+      }
+      next[field] = value.trim();
     });
     if (Object.keys(next).length === 0) {
       delete overrides[key];
@@ -103,17 +127,54 @@ const TrackMeta = {
       };
     }
     this.FIELDS.forEach((field) => {
-      if (field !== 'lyric' && override[field] !== undefined) {
+      if (field === 'lyric') {
+        return;
+      }
+      if (override[field] !== undefined) {
         track[field] = override[field];
+        return;
+      }
+      // The field was cleared since the last edit: fall back to the original
+      // value instead of keeping the stale override on screen.
+      if (track.metaOriginal && track.metaOriginal[field] !== undefined) {
+        track[field] = track.metaOriginal[field];
       }
     });
-    track.metaOverride = true;
     return track;
   },
 
   applyAll(tracks) {
     (tracks || []).forEach((track) => this.apply(track));
     return tracks;
+  },
+
+  /**
+   * Drop the fields that only make sense in memory. Call this before a track is
+   * written to localStorage, otherwise the check dots come back after a reload
+   * even though they are documented as session scoped.
+   */
+  stripInternal(track) {
+    if (!track) {
+      return track;
+    }
+    delete track.probeState;
+    delete track.metaOriginal;
+    delete track.metaOverride;
+    return track;
+  },
+
+  /**
+   * Same as `stripInternal`, for a whole playlist. Returns a copy so that the
+   * object still used by the ui keeps its in-memory state.
+   */
+  stripPlaylist(playlist) {
+    if (!playlist || !Array.isArray(playlist.tracks)) {
+      return playlist;
+    }
+    return {
+      ...playlist,
+      tracks: playlist.tracks.map((track) => this.stripInternal({ ...track })),
+    };
   },
 
   /**

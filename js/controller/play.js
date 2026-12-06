@@ -700,7 +700,10 @@ angular.module('listenone').controller('PlayController', [
             $scope.$evalAsync(() => {
               $scope.playlist = msg.data;
               $scope.refreshStage();
-              localStorage.setObject('current-playing', msg.data);
+              localStorage.setObject(
+                'current-playing',
+                TrackMeta.stripPlaylist(msg.data)
+              );
             });
 
             break;
