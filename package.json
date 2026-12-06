@@ -4,7 +4,7 @@
   "description": "one for all free music in china",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node test/logic.test.mjs"
   },
   "repository": {
     "type": "git",

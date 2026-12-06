@@ -45,6 +45,18 @@ Making your own playlist is also supported.
 1. Visit Listen1 Firefox Page https://addons.mozilla.org/zh-CN/firefox/addon/listen-1/
 2. Click Add to Firefox button
 
+## Local additions (this fork)
+
+- **Playlist health check**: a `Check playlist` button in the playlist header probes every track and shows a
+  status dot after its title. Red = unavailable or VIP only, yellow = temporarily unreachable.
+  Results live only for the current session, nothing is deleted automatically.
+- **Track info editor**: edit title, artist, album, cover url and lyric per track. Changes are stored locally
+  in `track-overrides` and are never written back to the music platforms.
+- **Bilibili playback fix**: keeps the `Referer` header when the CDN 302 redirects away from `bilivideo.com`,
+  prefers AAC-LC high bitrate audio, falls back to `backupUrl` and no longer hangs on API errors.
+
+> Load this repository as an unpacked extension to use these changes; the store build is untouched.
+
 ## Changelog
 
 `2025-06`

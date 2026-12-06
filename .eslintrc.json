@@ -20,6 +20,35 @@
         "browser": true,
         "node": false
     },
+    "overrides": [
+        {
+            "files": [
+                "test/**/*.mjs"
+            ],
+            "parserOptions": {
+                "ecmaVersion": 2021,
+                "sourceType": "module"
+            },
+            "env": {
+                "browser": false,
+                "node": true,
+                "es2021": true
+            },
+            "rules": {
+                "max-classes-per-file": "off",
+                "no-await-in-loop": "off",
+                "no-console": "off",
+                "no-restricted-syntax": "off",
+                "no-script-url": "off",
+                "no-use-before-define": [
+                    "error",
+                    {
+                        "functions": false
+                    }
+                ]
+            }
+        }
+    ],
     "ignorePatterns": [
         "**/vendor/*.js"
     ]

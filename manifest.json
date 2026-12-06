@@ -30,6 +30,7 @@
     ]
   },
   "host_permissions": [
+    "*://*/*",
     "*://music.163.com/*",
     "*://*.music.163.com/*",
     "*://*.xiami.com/*",

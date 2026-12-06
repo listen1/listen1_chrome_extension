@@ -58,6 +58,9 @@
     <script type="text/javascript" src="js/player_thread.js"></script>
     <script type="text/javascript" src="js/myplaylist.js"></script>
     <script type="text/javascript" src="js/loweb.js"></script>
+    <script type="text/javascript" src="js/network_rules.js"></script>
+    <script type="text/javascript" src="js/track_meta.js"></script>
+    <script type="text/javascript" src="js/detector.js"></script>
     <script type="text/javascript" src="js/l1_player.js"></script>
     <script type="text/javascript" src="js/app.js"></script>
     <script type="text/javascript" src="js/controller/profile.js"></script>
@@ -96,6 +99,7 @@
                   <div class="shadow" ng-hide="is_dialog_hidden==1"></div>
                   <div
                     class="dialog"
+                    ng-class="{'dialog-tall': dialog_type==13}"
                     ng-hide="is_dialog_hidden==1"
                     ng-style="myStyle"
                   >
@@ -180,6 +184,68 @@
                             ng-click="removeMyPlaylist(list_id)"
                           >
                             {{_REMOVE_PLAYLIST}}
+                          </button>
+                        </div>
+                      </div>
+                      <!-- edit track dialog-->
+                      <div class="dialog-edittrack" ng-show="dialog_type==13">
+                        <div class="form-group">
+                          <label>{{_TRACK_TITLE}}</label>
+                          <input
+                            class="form-control"
+                            type="text"
+                            placeholder="{{_INPUT_TRACK_TITLE}}"
+                            ng-model="track_edit.title"
+                          />
+                        </div>
+                        <div class="form-group">
+                          <label>{{_TRACK_ARTIST}}</label>
+                          <input
+                            class="form-control"
+                            type="text"
+                            ng-model="track_edit.artist"
+                          />
+                        </div>
+                        <div class="form-group">
+                          <label>{{_TRACK_ALBUM}}</label>
+                          <input
+                            class="form-control"
+                            type="text"
+                            ng-model="track_edit.album"
+                          />
+                        </div>
+                        <div class="form-group">
+                          <label>{{_TRACK_COVER}}</label>
+                          <input
+                            class="form-control"
+                            type="text"
+                            ng-model="track_edit.img_url"
+                          />
+                        </div>
+                        <div class="form-group">
+                          <label>{{_TRACK_LYRIC}}</label>
+                          <textarea
+                            class="form-control"
+                            rows="4"
+                            ng-model="track_edit.lyric"
+                          ></textarea>
+                        </div>
+                        <p class="track-edit-tip">{{_TRACK_LOCAL_ONLY}}</p>
+                        <div class="buttons">
+                          <button
+                            class="btn btn-primary confirm-button"
+                            ng-click="saveTrackMeta()"
+                          >
+                            {{_CONFIRM}}
+                          </button>
+                          <button class="btn btn-default" ng-click="closeDialog()">
+                            {{_CANCEL}}
+                          </button>
+                          <button
+                            class="btn btn-default reset-button"
+                            ng-click="resetTrackMeta()"
+                          >
+                            {{_TRACK_RESET}}
                           </button>
                         </div>
                       </div>
@@ -1555,6 +1621,17 @@
                                     </div>
                                   </div>
                                   <div
+                                    class="playlist-button detect-button"
+                                    ng-show="songs.length > 0"
+                                    ng-click="detectPlaylist()"
+                                  >
+                                    <div class="play-list">
+                                      <span
+                                        >{{is_detecting ? (_DETECTING + ' ' + probe_done + '/' + probe_total) : _DETECT}}</span
+                                      >
+                                    </div>
+                                  </div>
+                                  <div
                                     class="playlist-button clone-button"
                                     ng-show="is_local"
                                     ng-click="addLocalMusic(list_id)"
@@ -1684,6 +1761,12 @@
                                 <div class="title">
                                   <!-- <a class="disabled" ng-if="song.disabled" ng-click="copyrightNotice()">{{ song.title }}</a> -->
                                   <a add-and-play="song">{{ song.title }}</a>
+                                  <span
+                                    class="track-probe"
+                                    ng-if="song.probeState"
+                                    ng-class="'probe-' + song.probeState.status"
+                                    title="{{song.probeState.text}}"
+                                  ></span>
                                 </div>
                                 <div class="artist">
                                   <a ng-click="showPlaylist(song.artist_id)"
@@ -1696,6 +1779,22 @@
                                   >
                                 </div>
                                 <div class="tools">
+                                  <a
+                                    title="{{_EDIT_TRACK}}"
+                                    class="detail-edit-button"
+                                    ng-show="options"
+                                    ng-click="openTrackEditor(song)"
+                                    ><svg
+                                      class="icon"
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      stroke-width="2"
+                                    >
+                                      <path
+                                        d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"
+                                      /></svg
+                                  ></a>
                                   <a
                                     title="{{_ADD_TO_QUEUE}}"
                                     class="detail-add-button"
@@ -2104,6 +2203,7 @@
                 <div class="shadow" ng-hide="is_dialog_hidden==1"></div>
                 <div
                   class="dialog"
+                  ng-class="{'dialog-tall': dialog_type==13}"
                   ng-hide="is_dialog_hidden==1"
                   ng-style="myStyle"
                 >
@@ -2188,6 +2288,68 @@
                           ng-click="removeMyPlaylist(list_id)"
                         >
                           {{_REMOVE_PLAYLIST}}
+                        </button>
+                      </div>
+                    </div>
+                    <!-- edit track dialog-->
+                    <div class="dialog-edittrack" ng-show="dialog_type==13">
+                      <div class="form-group">
+                        <label>{{_TRACK_TITLE}}</label>
+                        <input
+                          class="form-control"
+                          type="text"
+                          placeholder="{{_INPUT_TRACK_TITLE}}"
+                          ng-model="track_edit.title"
+                        />
+                      </div>
+                      <div class="form-group">
+                        <label>{{_TRACK_ARTIST}}</label>
+                        <input
+                          class="form-control"
+                          type="text"
+                          ng-model="track_edit.artist"
+                        />
+                      </div>
+                      <div class="form-group">
+                        <label>{{_TRACK_ALBUM}}</label>
+                        <input
+                          class="form-control"
+                          type="text"
+                          ng-model="track_edit.album"
+                        />
+                      </div>
+                      <div class="form-group">
+                        <label>{{_TRACK_COVER}}</label>
+                        <input
+                          class="form-control"
+                          type="text"
+                          ng-model="track_edit.img_url"
+                        />
+                      </div>
+                      <div class="form-group">
+                        <label>{{_TRACK_LYRIC}}</label>
+                        <textarea
+                          class="form-control"
+                          rows="4"
+                          ng-model="track_edit.lyric"
+                        ></textarea>
+                      </div>
+                      <p class="track-edit-tip">{{_TRACK_LOCAL_ONLY}}</p>
+                      <div class="buttons">
+                        <button
+                          class="btn btn-primary confirm-button"
+                          ng-click="saveTrackMeta()"
+                        >
+                          {{_CONFIRM}}
+                        </button>
+                        <button class="btn btn-default" ng-click="closeDialog()">
+                          {{_CANCEL}}
+                        </button>
+                        <button
+                          class="btn btn-default reset-button"
+                          ng-click="resetTrackMeta()"
+                        >
+                          {{_TRACK_RESET}}
                         </button>
                       </div>
                     </div>
@@ -3650,6 +3812,15 @@
                                   </div>
                                 </div>
                                 <div
+                                  class="playlist-button detect-button"
+                                  ng-show="songs.length > 0"
+                                  ng-click="detectPlaylist()"
+                                >
+                                  <div class="play-list">
+                                    <span>{{is_detecting ? (_DETECTING + ' ' + probe_done + '/' + probe_total) : _DETECT}}</span>
+                                  </div>
+                                </div>
+                                <div
                                   class="playlist-button clone-button"
                                   ng-show="is_local"
                                   ng-click="addLocalMusic(list_id)"
@@ -3793,6 +3964,12 @@
                               <div class="title">
                                 <!-- <a class="disabled" ng-if="song.disabled" ng-click="copyrightNotice()">{{ song.title }}</a> -->
                                 <a add-and-play="song">{{ song.title }}</a>
+                                <span
+                                  class="track-probe"
+                                  ng-if="song.probeState"
+                                  ng-class="'probe-' + song.probeState.status"
+                                  title="{{song.probeState.text}}"
+                                ></span>
                               </div>
                               <div class="artist">
                                 <a ng-click="showPlaylist(song.artist_id)"
@@ -3807,6 +3984,13 @@
                                 >
                               </div>
                               <div class="tools">
+                                <a
+                                  title="{{_EDIT_TRACK}}"
+                                  class="detail-edit-button"
+                                  ng-show="options"
+                                  ng-click="openTrackEditor(song)"
+                                  ><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" /></svg
+                                ></a>
                                 <a
                                   title="{{_ADD_TO_QUEUE}}"
                                   class="detail-add-button"
