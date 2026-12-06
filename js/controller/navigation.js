@@ -213,7 +213,8 @@ angular.module('listenone').controller('NavigationController', [
 
     $scope.directplaylist = (list_id) => {
       MediaService.getPlaylist(list_id).success((data) => {
-        $scope.songs = data.tracks;
+        $scope.songs = TrackMeta.applyAll(data.tracks);
+        $scope.list_id = data.info.id;
         $scope.current_list_id = list_id;
         l1Player.setNewPlaylist($scope.songs);
         l1Player.play();
@@ -457,12 +458,48 @@ angular.module('listenone').controller('NavigationController', [
       });
     };
 
+    let probe_run = null;
+
+    const cancelDetect = () => {
+      if (probe_run) {
+        probe_run.cancelled = true;
+        probe_run = null;
+      }
+      $scope.is_detecting = false;
+      $scope.probe_done = 0;
+      $scope.probe_total = 0;
+    };
+
+    // A run belongs to the playlist it was started on. Switching playlists must
+    // not leave the previous run owning the button or firing its own toast.
+    $scope.$watch('list_id', (current, previous) => {
+      if (current !== previous) {
+        cancelDetect();
+      }
+    });
+
     $scope.detectPlaylist = () => {
       const { songs } = $scope;
       const tracks = songs.slice();
-      if ($scope.is_detecting || tracks.length === 0) {
+      if ((probe_run && !probe_run.cancelled) || tracks.length === 0) {
         return;
       }
+      const run = { cancelled: false, list_id: $scope.list_id };
+      probe_run = run;
+      const isCancelled = () => run.cancelled || $scope.list_id !== run.list_id;
+      // The list can be re-rendered with fresh objects while the run is going
+      // (playback, add to playlist, ...). Paint by id so the results still land.
+      const paint = (track, result) => {
+        $scope.songs.forEach((song) => {
+          if (song.id === track.id) {
+            song.probeState = {
+              status: result.status,
+              reason: result.reason,
+              text: probeResultText(result),
+            };
+          }
+        });
+      };
       $scope.is_detecting = true;
       $scope.probe_done = 0;
       $scope.probe_total = tracks.length;
@@ -472,20 +509,24 @@ angular.module('listenone').controller('NavigationController', [
           text: i18next.t('_PROBE_CHECKING'),
         };
       });
-      probeTracks(tracks, (track, result, done) => {
-        if ($scope.songs !== songs) {
+      probeTracks(
+        tracks,
+        (track, result, done) => {
+          if (isCancelled()) {
+            return;
+          }
+          $scope.$evalAsync(() => {
+            paint(track, result);
+            $scope.probe_done = done;
+          });
+        },
+        isCancelled
+      ).then((results) => {
+        if (run.cancelled) {
           return;
         }
         $scope.$evalAsync(() => {
-          track.probeState = {
-            status: result.status,
-            reason: result.reason,
-            text: probeResultText(result),
-          };
-          $scope.probe_done = done;
-        });
-      }).then((results) => {
-        $scope.$evalAsync(() => {
+          probe_run = null;
           $scope.is_detecting = false;
           const dead = results.filter(
             (item) => item.status === ProbeStatus.DEAD

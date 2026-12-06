@@ -67,7 +67,14 @@ function probeWithTimeout(promise, ms) {
 
 function probeByProvider(track, provider) {
   if (typeof provider.probe === 'function') {
-    return Promise.resolve(provider.probe(track));
+    try {
+      return Promise.resolve(provider.probe(track));
+    } catch (e) {
+      return Promise.resolve({
+        status: ProbeStatus.UNAVAILABLE,
+        reason: 'unknown',
+      });
+    }
   }
   return new Promise((resolve) => {
     try {
@@ -112,7 +119,11 @@ function probeTrack(track) {
 }
 
 function probeResultText(result) {
-  const statusKey = PROBE_STATUS_KEYS[(result && result.status) || 'unknown'];
+  const status = (result && result.status) || 'unknown';
+  if (status === ProbeStatus.OK) {
+    return i18next.t('_PROBE_OK');
+  }
+  const statusKey = PROBE_STATUS_KEYS[status];
   const reasonKey =
     PROBE_REASON_KEYS[(result && result.reason) || 'unknown'] ||
     PROBE_REASON_KEYS.unknown;
@@ -126,9 +137,10 @@ function probeResultText(result) {
  * Probe every track with a small worker pool.
  * @param {Array} tracks
  * @param {Function} onUpdate called as (track, result, done, total)
+ * @param {Function} isCancelled polled before each track; stops picking new work
  * @returns {Promise<Array>} results in input order
  */
-function probeTracks(tracks, onUpdate) {
+function probeTracks(tracks, onUpdate, isCancelled) {
   const results = new Array(tracks.length);
   let cursor = 0;
   let done = 0;
@@ -136,6 +148,9 @@ function probeTracks(tracks, onUpdate) {
 
   const runNext = () => {
     if (cursor >= total) {
+      return Promise.resolve();
+    }
+    if (typeof isCancelled === 'function' && isCancelled()) {
       return Promise.resolve();
     }
     const index = cursor;
