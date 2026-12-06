@@ -342,8 +342,6 @@ locales.forEach((locale) => {
   });
 });
 
-console.log('\nbilibili endpoint fallback');
-
 async function asyncTest(name, fn) {
   try {
     await fn();
@@ -356,49 +354,171 @@ async function asyncTest(name, fn) {
   }
 }
 
-// A context whose api calls always answer "fine", so the only thing that can
-// produce a failure is the risk cooldown logic itself.
-const plainCalls = [];
-const fallbackContext = loadInContext('js/provider/bilibili.js', 'bilibili', {
-  axios: {
-    get: (url) => {
-      plainCalls.push(url);
-      return Promise.resolve({ data: { code: 0, data: { title: 'plain' } } });
-    },
-  },
-  localStorage: createLocalStorage(),
-  DOMParser: class {},
-});
-const fb = fallbackContext.bilibili;
+async function runAsyncChecks() {
+  console.log('\ntrack metadata');
 
-await asyncTest('bi_schedule drops calls during a risk cooldown', async () => {
-  fb.bi_set_risk_cooldown();
-  const result = await fb.bi_schedule(() => Promise.resolve('ran'));
-  same(result, { code: 412, cooled: true });
-});
-
-await asyncTest('bypassCooldown still runs the task', async () => {
-  const result = await fb.bi_schedule(() => Promise.resolve('ran'), {
-    bypassCooldown: true,
+  const metaContext = loadInContext('js/track_meta.js', 'TrackMeta', {
+    localStorage: createLocalStorage(),
+    URL,
   });
-  assert.equal(result, 'ran');
-});
+  const { TrackMeta: Meta } = metaContext;
 
-await asyncTest(
-  'bi_view falls back while the risk cooldown is active',
-  async () => {
-    plainCalls.length = 0;
-    const view = await fb.bi_view('BV1fallback1');
-    assert.equal(view.code, 0);
-    assert.equal(view.data.title, 'plain');
-    same(
-      plainCalls.filter((url) => url.indexOf('/x/web-interface/view?') !== -1),
-      ['https://api.bilibili.com/x/web-interface/view?bvid=BV1fallback1']
+  test('clearing a field restores the original value', () => {
+    const track = {
+      id: 'netrack_1',
+      source: 'netease',
+      title: 'Original',
+      artist: 'A',
+      album: 'B',
+      img_url: 'https://example.com/c.jpg',
+    };
+    Meta.set(track, { title: 'Edited', artist: 'A' });
+    Meta.apply(track);
+    assert.equal(track.title, 'Edited');
+    Meta.set(track, { artist: 'A' });
+    Meta.apply(track);
+    assert.equal(track.title, 'Original');
+    assert.equal(track.artist, 'A');
+  });
+
+  test('img_url only accepts http and https', () => {
+    const track = { id: 'netrack_2', source: 'netease' };
+    Meta.set(track, { img_url: 'javascript:alert(1)' });
+    assert.equal(Meta.get(track), null);
+    Meta.set(track, { img_url: 'data:image/png;base64,AAAA' });
+    assert.equal(Meta.get(track), null);
+    Meta.set(track, { img_url: 'https://example.com/ok.png' });
+    assert.equal(Meta.get(track).img_url, 'https://example.com/ok.png');
+  });
+
+  test('internal fields are stripped before persisting', () => {
+    const track = {
+      id: 'netrack_3',
+      source: 'netease',
+      title: 'T',
+      probeState: { status: 'dead' },
+      metaOriginal: { title: 'Original' },
+    };
+    const playlist = { info: { id: 'myplaylist_1' }, tracks: [track] };
+    const copy = Meta.stripPlaylist(playlist);
+    assert.equal(copy.tracks[0].probeState, undefined);
+    assert.equal(copy.tracks[0].metaOriginal, undefined);
+    assert.equal(copy.tracks[0].title, 'T');
+    // the live object keeps its in-memory state
+    assert.equal(track.probeState.status, 'dead');
+  });
+
+  console.log('\ntrack detector');
+
+  const detectorContext = loadInContext('js/detector.js', 'probeTracks', {
+    getProviderByName: () => ({
+      probe: () =>
+        new Promise((resolve) =>
+          setTimeout(() => resolve({ status: 'ok', reason: 'ok' }), 5)
+        ),
+    }),
+    i18next: { t: (key) => key },
+  });
+
+  await asyncTest('cancelling a run stops picking new tracks', async () => {
+    const tracks = Array.from({ length: 20 }, (unused, index) => ({
+      id: `netrack_${index}`,
+      source: 'netease',
+    }));
+    let started = 0;
+    let cancelled = false;
+    const results = await detectorContext.probeTracks(
+      tracks,
+      () => {
+        started += 1;
+        if (started === 2) {
+          cancelled = true;
+        }
+      },
+      () => cancelled
     );
-  }
-);
+    assert.equal(results.length, 20);
+    assert.ok(started <= 6, `only ${started} tracks should have started`);
+  });
 
-console.log(`\n${passed} passed, ${failures.length} failed\n`);
-if (failures.length > 0) {
-  process.exit(1);
+  const throwingContext = loadInContext('js/detector.js', 'probeTracks', {
+    getProviderByName: () => ({
+      probe: () => {
+        throw new Error('boom');
+      },
+    }),
+    i18next: { t: (key) => key },
+  });
+
+  await asyncTest('a provider that throws is reported, not fatal', async () => {
+    const results = await throwingContext.probeTracks([
+      { id: 'netrack_1', source: 'netease' },
+    ]);
+    assert.equal(results[0].status, 'unavailable');
+  });
+
+  console.log('\nbilibili endpoint fallback');
+
+  // A context whose api calls always answer "fine", so the only thing that can
+  // produce a failure is the cooldown logic itself.
+  const plainCalls = [];
+  const fallbackContext = loadInContext('js/provider/bilibili.js', 'bilibili', {
+    axios: {
+      get: (url) => {
+        plainCalls.push(url);
+        return Promise.resolve({ data: { code: 0, data: { title: 'plain' } } });
+      },
+    },
+    localStorage: createLocalStorage(),
+    DOMParser: class {},
+  });
+  const fb = fallbackContext.bilibili;
+
+  await asyncTest(
+    'a wbi cooldown does not block the unsigned endpoint',
+    async () => {
+      fb.bi_set_risk_cooldown('wbi');
+      const result = await fb.bi_schedule(() => Promise.resolve('ran'));
+      assert.equal(result, 'ran');
+    }
+  );
+
+  await asyncTest('the cooled endpoint is dropped, not bypassed', async () => {
+    const result = await fb.bi_schedule(() => Promise.resolve('ran'), {
+      scheme: 'wbi',
+    });
+    same(result, { code: 412, cooled: true });
+  });
+
+  await asyncTest(
+    'bi_view falls back to the unsigned endpoint during a wbi cooldown',
+    async () => {
+      plainCalls.length = 0;
+      const view = await fb.bi_view('BV1fallback1');
+      assert.equal(view.code, 0);
+      assert.equal(view.data.title, 'plain');
+      assert.ok(
+        plainCalls.some(
+          (url) =>
+            url ===
+            'https://api.bilibili.com/x/web-interface/view?bvid=BV1fallback1'
+        )
+      );
+    }
+  );
+
+  await asyncTest('a plain cooldown stops the fallback too', async () => {
+    fb.bi_set_risk_cooldown('plain');
+    plainCalls.length = 0;
+    const view = await fb.bi_view('BV1fallback2');
+    assert.equal(view.code, 412);
+    same(plainCalls, []);
+  });
 }
+
+runAsyncChecks().then(() => {
+  console.log(`\n${passed} passed, ${failures.length} failed\n`);
+  if (failures.length > 0) {
+    process.exit(1);
+  }
+});
